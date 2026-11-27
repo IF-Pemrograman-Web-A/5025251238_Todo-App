@@ -22,6 +22,20 @@ const swp =
     "serviceWorker" in navigator
         ? navigator.serviceWorker.register("sw.js").catch(() => null)
         : Promise.resolve(null);
+
+if ("serviceWorker" in navigator)
+    navigator.serviceWorker.ready
+        .then((reg) =>
+            reg.active?.postMessage({
+                type: "cache-page",
+                url: location.href,
+                assets: [...document.querySelectorAll("#todo-list img")].map(
+                    (i) => i.src,
+                ),
+            }),
+        )
+        .catch(() => { });
+
 const nb = $("#notif-btn");
 if (!("Notification" in window) || Notification.permission !== "default")
     nb.hidden = true;

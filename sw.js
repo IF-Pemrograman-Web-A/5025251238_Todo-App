@@ -1,4 +1,4 @@
-const C = "todo-v4",
+const C = "todo-v5",
     SHELL = [
         "offline.html",
         "style.css",
@@ -28,20 +28,36 @@ const save = (req, res) => {
     return res;
 };
 
+const pageKey = (url) => {
+    const u = new URL(url, location.href);
+    const p = u.searchParams.get("page") === "shared" ? "shared" : "personal";
+    const path = u.pathname.endsWith("/") ? u.pathname + "index.php" : u.pathname;
+    return new Request(`${u.origin}${path}?page=${p}`);
+};
+const cacheable = (url) =>
+    !new URL(url, location.href).searchParams.has("edit");
+
 self.onfetch = (e) => {
     const r = e.request,
         u = new URL(r.url);
     if (r.method !== "GET" || u.origin !== location.origin) return;
 
-    if (r.mode === "navigate")
+    if (r.mode === "navigate") {
+        const key = pageKey(r.url);
         e.respondWith(
-            fetch(r)
-                .then((res) => save(r, res))
+            fetch(r.url, {
+                signal: AbortSignal.timeout(4000),
+                credentials: "same-origin",
+            })
+                .then((res) => {
+                    if (res.status >= 500) throw new Error("server error");
+                    return cacheable(r.url) ? save(key, res) : res;
+                })
                 .catch(() =>
-                    caches.match(r).then((m) => m || caches.match("offline.html")),
+                    caches.match(key).then((m) => m || caches.match("offline.html")),
                 ),
         );
-    else if (u.pathname.includes("/uploads/"))
+    } else if (u.pathname.includes("/uploads/"))
         e.respondWith(
             caches.match(r).then((m) => m || fetch(r).then((res) => save(r, res))),
         );
@@ -54,6 +70,26 @@ self.onfetch = (e) => {
                 return m || n;
             }),
         );
+};
+
+self.onmessage = (e) => {
+    if (e.data?.type !== "cache-page") return;
+    const { url, assets = [] } = e.data;
+    e.waitUntil(
+        (async () => {
+            const c = await caches.open(C);
+            await Promise.allSettled(
+                assets
+                    .filter((a) => new URL(a).origin === location.origin)
+                    .map((a) => c.add(a)),
+            );
+            if (!cacheable(url)) return;
+            const res = await fetch(url, { credentials: "same-origin" }).catch(
+                () => null,
+            );
+            if (res?.ok) await c.put(pageKey(url), res);
+        })(),
+    );
 };
 
 self.onnotificationclick = (e) => {
