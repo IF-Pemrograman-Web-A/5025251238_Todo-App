@@ -1,6 +1,6 @@
 <?php
 
-/** @var PDO $pdo @var int $uid @var array $me @var string $page */
+/** @var PDO $pdo @var int $uid @var array $me @var string $page @var string $todos*/
 ?>
 <section aria-labelledby="list-heading">
     <h2 id="list-heading"><?= $page === "shared" ? "Shared todos" : "My todos" ?></h2>

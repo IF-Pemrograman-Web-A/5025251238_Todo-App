@@ -1,6 +1,6 @@
 <?php
 
-/** @var PDO $pdo @var int $uid @var array $me @var string $page */
+/** @var PDO $pdo @var int $uid @var array $me @var string $page @var string $edit*/
 ?>
 <section aria-labelledby="form-heading">
     <h2 id="form-heading"><?= $edit ? "Edit todo" : "Add todo" ?></h2>
